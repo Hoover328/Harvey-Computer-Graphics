@@ -10,6 +10,7 @@ using UnityEngine.UIElements;
 public class GrapchicsPipeline : MonoBehaviour
 {
     Texture2D screen;
+
     public GameObject screenGo;
     float spin;
 
@@ -222,7 +223,110 @@ public class GrapchicsPipeline : MonoBehaviour
 
         return output;
     }
+    public bool LineClip(ref Vector2 start, ref Vector2 end)
+    {
+        OutCode O_Start = new OutCode(start);
+        OutCode O_End = new OutCode(end);
+        OutCode inViewPort = new OutCode();
 
+        if (O_Start + O_End == inViewPort)
+        {
+            return true;
+        }
+
+        if (O_Start * O_End != inViewPort)
+        {
+            return false;
+        }
+
+        if (O_Start == inViewPort)
+        {
+            return LineClip(ref end, ref start);
+        }
+
+        Vector2 intersection = Intersect(ref start, ref end);
+
+        if (float.IsNaN(intersection.x) || float.IsNaN(intersection.y))
+        {
+            float m = (end.y - start.y) / (end.x - start.x);
+
+            if (O_Start.up == true)
+            {
+                intersection = new Vector2(start.x + (1f / m) * (1f - start.y), 1f);
+            }
+
+            if (O_Start.down == true)
+            {
+                intersection = new Vector2(start.x + (1f / m) * (-1f - start.y), -1f);
+            }
+
+            if (O_Start.left == true)
+            {
+                intersection = new Vector2(-1f, start.y + (m * (-1f - start.x)));
+
+            }
+
+            if (O_Start.right == true)
+            {
+                intersection = new Vector2(1f, start.y + (m * (1f - start.x)));
+            }
+        }
+        start = intersection;
+        return LineClip(ref start, ref end);
+    }
+
+    public static Vector2 Intersect(ref Vector2 start, ref Vector2 end)
+    {
+        OutCode O_Start = new OutCode(start);
+        OutCode O_End = new OutCode(end);
+
+        if (start.x == end.x)
+        {
+            if (O_Start.displayOutcode() == "1000")
+            {
+                return new Vector2(start.x, 1);
+            }
+
+            else if (O_End.displayOutcode() == "1000")
+            {
+                return new Vector2(start.x, 1);
+            }
+
+            if (O_Start.displayOutcode() == "0100")
+            {
+                return new Vector2(start.x, -1);
+            }
+
+            else if (O_End.displayOutcode() == "0100")
+            {
+                return new Vector2(start.x, -1);
+            }
+        }
+
+        if (start.y == end.y)
+        {
+            if (O_Start.displayOutcode() == "0010")
+            {
+                return new Vector2(-1, start.y);
+            }
+
+            else if (O_End.displayOutcode() == "0010")
+            {
+                return new Vector2(-1, start.y);
+            }
+
+            if (O_Start.displayOutcode() == "0001")
+            {
+                return new Vector2(1, start.y);
+            }
+
+            else if (O_End.displayOutcode() == "0001")
+            {
+                return new Vector2(1, start.y);
+            }
+        }
+        return new Vector2(float.NaN, float.NaN);
+    }
     public List<Vector2Int> SwapXY(List<Vector2Int> vector2Ints)
     {
         List<Vector2Int> swappedList = new List<Vector2Int>();
@@ -263,7 +367,7 @@ public class GrapchicsPipeline : MonoBehaviour
     // Update is called once per frame
     void Update()
     {
-
+        Destroy(screen);
         screen = new Texture2D(1024, 1024);
 
         Model myModel = new Model();
@@ -273,9 +377,11 @@ public class GrapchicsPipeline : MonoBehaviour
 
         
         spin++;
-        Matrix4x4 world = Matrix4x4.TRS(new Vector3(0, 0, 4), Quaternion.AngleAxis(spin, (new Vector3(0, 1, 0)).normalized), Vector3.one);
+        Matrix4x4 translate = Matrix4x4.TRS(new Vector3(0, 3, 4), Quaternion.identity, Vector3.one);
 
-        Matrix4x4 view = Matrix4x4.LookAt(Vector3.zero, new Vector3(0, 0, 4), Vector3.up);
+        Matrix4x4 world = Matrix4x4.TRS(new Vector3(0, 0, 0), Quaternion.AngleAxis(spin, (new Vector3(0, 0, 1)).normalized), Vector3.one) * translate;
+
+        Matrix4x4 view = Matrix4x4.LookAt(Vector3.zero, new Vector3(0, 3, 4), Vector3.up);
 
         Matrix4x4 proj = Matrix4x4.Perspective(90, 1, 1, 1000);
 
@@ -288,19 +394,36 @@ public class GrapchicsPipeline : MonoBehaviour
 
         List<Vector2Int> pixelPts = convertTo2D(projpts);
 
+
+        
         foreach (Vector3Int face in myModel.faces)
         {
-            Vector2Int v1 = pixelPts[face.x];
+            
+            Vector2 start1 = new Vector2(projpts[face.x].x, projpts[face.x].y);
+            Vector2 end1 = new Vector2(projpts[face.y].x, projpts[face.y].y);
+
+            Vector2 start2 = new Vector2(projpts[face.y].x, projpts[face.y].y);
+            Vector2 end2 = new Vector2(projpts[face.z].x, projpts[face.z].y);
+
+            Vector2 start3 = new Vector2(projpts[face.z].x, projpts[face.z].y);
+            Vector2 end3 = new Vector2(projpts[face.x].x, projpts[face.x].y);
+
+            clipProcess(ref start1, ref end1);
+            clipProcess(ref start2, ref end2);
+            clipProcess(ref start3, ref end3);
+
+
+            /*Vector2Int v1 = pixelPts[face.x];
             Vector2Int v2 = pixelPts[face.y];
             Vector2Int v3 = pixelPts[face.z];
 
+           Draw(bresh(v1, v2));
 
-            Draw(bresh(v1, v2));
-
-            Draw(bresh(v2, v3));
-            Draw(bresh(v3, v1));
+           Draw(bresh(v2, v3));
+           Draw(bresh(v3, v1));*/
 
         }
+
         screenGo.GetComponent<Renderer>().material.mainTexture = screen;
         screen.Apply();
 
@@ -312,8 +435,34 @@ public class GrapchicsPipeline : MonoBehaviour
 
         foreach (Vector4 p in projpts) 
 
-            hold.Add(new Vector2Int( Mathf.RoundToInt((p.x - 1)*1023/2) , Mathf.RoundToInt((p.y-1) * 1023/2   ) ));
+            hold.Add(new Vector2Int( Mathf.RoundToInt((p.x - 1)*1023/2) , Mathf.RoundToInt((p.y-1) * 1023/2)));
 
          return hold;
     }
+
+    private Vector2Int pixelize(Vector2 start)
+    {
+        return new Vector2Int((int)Math.Round((start.x + 1)*1023 / 2, 0), (int)Math.Round((start.y + 1) * 1023 / 2));
+    }
+
+    private void OnDestroy()
+    {
+        if(screen != null)
+        {
+            Destroy(screen);
+        }
+    }
+
+    private void clipProcess(ref Vector2 start, ref Vector2 end)
+    {
+        if (LineClip(ref start, ref end))
+        {
+            Vector2Int s_p = pixelize(start);
+            Vector2Int e_p = pixelize(end);
+
+            Draw(bresh(s_p, e_p));
+        }
+
+    }
+
 }

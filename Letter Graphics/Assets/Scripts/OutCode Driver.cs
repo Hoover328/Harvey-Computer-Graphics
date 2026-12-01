@@ -59,11 +59,6 @@ public class OutCodeDriver : MonoBehaviour
         bool isEqual = outCode1 == outCode2;
         string test5 = isEqual.ToString();
 
-        bool test6 = outCode1.LineClip(ref point1, ref point2);
-        bool test7 = outCode1.LineClip(ref point3, ref point4);
-        bool test8 = outCode1.LineClip(ref point5, ref point6);
-        bool test9 = outCode1.LineClip(ref point7, ref point8);
-        bool test10 = outCode1.LineClip(ref point9, ref point10);
 
         List<Vector2Int> output = new List<Vector2Int>();
         output = gp.bresh(point11, point12);
@@ -78,11 +73,7 @@ public class OutCodeDriver : MonoBehaviour
         print(test4);
         print(test5);
         print("LINECLIPPING TESTS################################");
-        print("Vertical line (point1 to point2): " + test6);
-        print("Diagonal line (point3 to point4): " + test7);
-        print("Inside viewport (point5 to point6): " + test8);
-        print("Outside viewport (point7 to point8): " + test9);
-        print("Vertical line (point9 to point10): " + test10);
+
         print("BRESHNAMM################################");
 
         foreach (Vector2Int point in output)
