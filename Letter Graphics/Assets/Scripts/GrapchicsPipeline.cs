@@ -1,23 +1,47 @@
+using Microsoft.Unity.VisualStudio.Editor;
 using NUnit;
 using System;
 using System.Collections.Generic;
+using Unity.VectorGraphics;
 using Unity.VisualScripting;
 using UnityEngine;
 using UnityEngine.UI;
 using UnityEngine.UIElements;
 
 
+
 public class GrapchicsPipeline : MonoBehaviour
 {
     Texture2D screen;
 
+
+    Dictionary<int, RangeX> scanlines;
+
     public GameObject screenGo;
+    public Texture2D texture_file;
     float spin;
+    Vector2 a_t;
+    Vector2 b_t;
+    Vector2 c_t;
+
+    Vector2 a2;
+    Vector2 b2;
+    Vector2 c2;
+
+    Vector2 A;
+    Vector2 B;
+
+    Vector2 A_t;
+    Vector2 B_t;
+
+    int x_p;
+    int y_p;
 
     // Start is called once before the first execution of Update after the MonoBehaviour is created
     void Start()
     {
         screen = new Texture2D(1024, 1024);
+
         
         Model myModel = new Model();
        // myModel.CreateUnityGameObject();
@@ -119,6 +143,18 @@ public class GrapchicsPipeline : MonoBehaviour
         foreach (Vector2Int v in vector2Ints)
         {
             screen.SetPixel(v.x, v.y, Color.red);
+
+            if (scanlines.TryGetValue(v.y, out RangeX instance) && instance != null)
+            {
+                instance.AddPoint(v.x);
+            }
+            else
+            {
+                RangeX scanl = new RangeX();
+                scanlines[v.y] = scanl;
+                scanl.AddPoint(v.x);
+            }
+          
         }
     }
 
@@ -170,6 +206,14 @@ public class GrapchicsPipeline : MonoBehaviour
         }
 
         return vertsDivided;
+    }
+
+    private Vector2 Project(Vector3 v)
+    {
+
+        return new Vector2(v.x / v.z, v.y / v.z);
+
+
     }
 
     public List<Vector2Int> bresh(Vector2Int s, Vector2Int e)
@@ -407,7 +451,7 @@ public class GrapchicsPipeline : MonoBehaviour
 
             Vector2 start3 = new Vector2(projpts[face.z].x, projpts[face.z].y);
             Vector2 end3 = new Vector2(projpts[face.x].x, projpts[face.x].y);
-
+            scanlines = new Dictionary<int, RangeX>();
             clipProcess(ref start1, ref end1);
             clipProcess(ref start2, ref end2);
             clipProcess(ref start3, ref end3);
@@ -422,8 +466,47 @@ public class GrapchicsPipeline : MonoBehaviour
            Draw(bresh(v2, v3));
            Draw(bresh(v3, v1));*/
 
+
         }
 
+        for (int i = 0; i < myModel.faces.Count; i++)
+        {
+          
+            Vector3Int face = myModel.faces[i];
+            Vector3Int texture = myModel.texture_index_list[i];
+
+            a_t = myModel.texture_coordinates[texture.x];
+            b_t = myModel.texture_coordinates[texture.y];
+            c_t = myModel.texture_coordinates[texture.z];
+
+            Vector3 a = pts[face.x];
+            Vector3 b = pts[face.y];
+            Vector3 c = pts[face.z];
+
+            a2 = pixelize(Project(a));
+            b2 = pixelize(Project(b));
+            c2 = pixelize(Project(c));
+
+
+            A = b2 - a2;
+            B = c2 - a2;
+
+            A_t = b_t - a_t;
+            B_t = c_t - a_t;
+
+            float x = x_p - a2.x;
+            float y = y_p - a2.y;
+
+            float r = (x * B.y - y * B.x) / (A.x * B.y - A.y * B.x);
+            float s = (A.x * y - x * A.y) / (A.x * B.y - A.y * B.x);
+
+            Vector2 texture_point = a_t + r * A_t + s * B_t;
+            texture_point *= 1024;
+            //print(texture_point);
+            Color color = texture_file.GetPixel((int)texture_point.x, (int)texture_point.y);
+            screen.SetPixel(x_p, y_p, color);
+            print(color);
+        }
         screenGo.GetComponent<Renderer>().material.mainTexture = screen;
         screen.Apply();
 

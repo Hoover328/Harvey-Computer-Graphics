@@ -466,6 +466,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::GrapchicsPipeline
   screenGo: {fileID: 1209683958}
+  texture_file: {fileID: 2800000, guid: 8225c9a26385bbb4da82b9b7d2fc87a3, type: 3}
 --- !u!114 &1753210280
 MonoBehaviour:
   m_ObjectHideFlags: 0
