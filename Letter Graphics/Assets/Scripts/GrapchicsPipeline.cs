@@ -439,39 +439,11 @@ public class GrapchicsPipeline : MonoBehaviour
         List<Vector2Int> pixelPts = convertTo2D(projpts);
 
 
-        
-        foreach (Vector3Int face in myModel.faces)
-        {
-            
-            Vector2 start1 = new Vector2(projpts[face.x].x, projpts[face.x].y);
-            Vector2 end1 = new Vector2(projpts[face.y].x, projpts[face.y].y);
-
-            Vector2 start2 = new Vector2(projpts[face.y].x, projpts[face.y].y);
-            Vector2 end2 = new Vector2(projpts[face.z].x, projpts[face.z].y);
-
-            Vector2 start3 = new Vector2(projpts[face.z].x, projpts[face.z].y);
-            Vector2 end3 = new Vector2(projpts[face.x].x, projpts[face.x].y);
-            scanlines = new Dictionary<int, RangeX>();
-            clipProcess(ref start1, ref end1);
-            clipProcess(ref start2, ref end2);
-            clipProcess(ref start3, ref end3);
 
 
-            /*Vector2Int v1 = pixelPts[face.x];
-            Vector2Int v2 = pixelPts[face.y];
-            Vector2Int v3 = pixelPts[face.z];
-
-           Draw(bresh(v1, v2));
-
-           Draw(bresh(v2, v3));
-           Draw(bresh(v3, v1));*/
-
-
-        }
 
         for (int i = 0; i < myModel.faces.Count; i++)
         {
-          
             Vector3Int face = myModel.faces[i];
             Vector3Int texture = myModel.texture_index_list[i];
 
@@ -487,25 +459,50 @@ public class GrapchicsPipeline : MonoBehaviour
             b2 = pixelize(Project(b));
             c2 = pixelize(Project(c));
 
-
             A = b2 - a2;
             B = c2 - a2;
 
             A_t = b_t - a_t;
             B_t = c_t - a_t;
 
-            float x = x_p - a2.x;
-            float y = y_p - a2.y;
+            if (Vector3.Cross(b2 - a2, c2 - b2).z > 0)
+            {
+                scanlines = new Dictionary<int, RangeX>();
 
-            float r = (x * B.y - y * B.x) / (A.x * B.y - A.y * B.x);
-            float s = (A.x * y - x * A.y) / (A.x * B.y - A.y * B.x);
+                Vector2 start1 = new Vector2(projpts[face.x].x, projpts[face.x].y);
+                Vector2 end1 = new Vector2(projpts[face.y].x, projpts[face.y].y);
 
-            Vector2 texture_point = a_t + r * A_t + s * B_t;
-            texture_point *= 1024;
-            //print(texture_point);
-            Color color = texture_file.GetPixel((int)texture_point.x, (int)texture_point.y);
-            screen.SetPixel(x_p, y_p, color);
-            print(color);
+                Vector2 start2 = new Vector2(projpts[face.y].x, projpts[face.y].y);
+                Vector2 end2 = new Vector2(projpts[face.z].x, projpts[face.z].y);
+
+                Vector2 start3 = new Vector2(projpts[face.z].x, projpts[face.z].y);
+                Vector2 end3 = new Vector2(projpts[face.x].x, projpts[face.x].y);
+
+                clipProcess(ref start1, ref end1);
+                clipProcess(ref start2, ref end2);
+                clipProcess(ref start3, ref end3);
+
+                foreach (KeyValuePair<int, RangeX> entry in scanlines)
+                {
+                    int y = entry.Key;
+                    RangeX span = entry.Value;
+                    int endX = span.end == -1 ? span.start : span.end;
+
+                    for (int px = span.start; px <= endX; px++)
+                    {
+                        float dx = px - a2.x;
+                        float dy = y - a2.y;
+
+                        float r = (dx * B.y - dy * B.x) / (A.x * B.y - A.y * B.x);
+                        float s = (A.x * dy - dx * A.y) / (A.x * B.y - A.y * B.x);
+
+                        Vector2 texture_point = a_t + r * A_t + s * B_t;
+                        texture_point *= texture_file.width;
+                        Color color = texture_file.GetPixel((int)texture_point.x, (int)texture_point.y);
+                        screen.SetPixel(px, y, color);
+                    }
+                }
+            }
         }
         screenGo.GetComponent<Renderer>().material.mainTexture = screen;
         screen.Apply();
